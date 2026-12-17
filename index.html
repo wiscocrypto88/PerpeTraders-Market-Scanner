@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Scanner</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --panel2: #f0f2f5; --line: #e2e5ea;
+  --text: #15181d; --muted: #646b76; --faint: #9aa1ab;
+  --up: #128a52; --down: #c9333a; --both: #6b5bd2; --warn: #b7791f;
+  --accent: #2463eb; --chip: #eef1f6;
+  --sev1: #d9b45a; --sev2: #e38a35; --sev3: #d23f3f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1216; --panel: #171b21; --panel2: #1d222a; --line: #2a3038;
+    --text: #e7eaee; --muted: #9aa3ae; --faint: #67707b;
+    --up: #34c27c; --down: #f0565d; --both: #9b8cff; --warn: #e0a84a;
+    --accent: #5b8cff; --chip: #222832;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1216; --panel: #171b21; --panel2: #1d222a; --line: #2a3038;
+  --text: #e7eaee; --muted: #9aa3ae; --faint: #67707b;
+  --up: #34c27c; --down: #f0565d; --both: #9b8cff; --warn: #e0a84a;
+  --accent: #5b8cff; --chip: #222832;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.wrap { max-width: 1500px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); font-size: 13px; }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.src { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--muted); }
+.src::before { content: "●"; margin-right: 5px; color: var(--up); }
+.src.bad::before { color: var(--down); }
+.src.bad { color: var(--down); }
+
+.banner { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn);
+  border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+
+.macro { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.mev { flex: 0 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 12px; min-width: 190px; }
+.mev .t { font-weight: 600; font-size: 13px; }
+.mev .w { font-size: 12px; color: var(--muted); }
+.mev.s3 { border-left: 3px solid var(--sev3); }
+.mev.s2 { border-left: 3px solid var(--sev2); }
+.mev.s1 { border-left: 3px solid var(--sev1); }
+.mev.past { opacity: 0.6; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+select, input[type=search] {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 10px;
+}
+input[type=search] { min-width: 160px; flex: 1 1 160px; max-width: 260px; }
+label.ctl { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.fams { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.fam { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 99px;
+  padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.fam.on { border-color: var(--accent); color: var(--accent); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
+.count { font-size: 12px; font-weight: 600; background: var(--chip); color: var(--muted); padding: 1px 7px; border-radius: 99px; }
+.famtag { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--faint); text-transform: uppercase; letter-spacing: 0.05em; }
+.what { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
+.empty { color: var(--faint); font-size: 13px; padding: 6px 0; }
+.row { display: grid; grid-template-columns: 30px 14px 76px 1fr; gap: 8px; align-items: baseline;
+  padding: 5px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.sev { display: inline-flex; gap: 2px; }
+.sev i { width: 7px; height: 7px; border-radius: 2px; background: var(--line); display: inline-block; }
+.sev.s1 i:nth-child(-n+1) { background: var(--sev1); }
+.sev.s2 i:nth-child(-n+2) { background: var(--sev2); }
+.sev.s3 i:nth-child(-n+3) { background: var(--sev3); }
+.dir { font-size: 11px; }
+.dir.up { color: var(--up); } .dir.down { color: var(--down); } .dir.both { color: var(--both); }
+.sym { font-weight: 650; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sym:hover { color: var(--accent); }
+.txt { min-width: 0; overflow-wrap: anywhere; }
+.venue { color: var(--faint); font-size: 11px; margin-left: 4px; white-space: nowrap; }
+.more { margin-top: 6px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+th { border-top: 0; font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel2); cursor: pointer; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { color: var(--up); } .down { color: var(--down); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 11px; background: var(--chip); color: var(--muted); border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+.detail { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.detail div { padding: 1px 0; }
+.tablewrap { overflow-x: auto; }
+.quiet { margin-top: 14px; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+footer { color: var(--faint); font-size: 12px; margin-top: 20px; }
+@media (max-width: 600px) {
+  .sources { margin-left: 0; }
+  .row { grid-template-columns: 26px 12px 64px 1fr; gap: 6px; }
+  .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Market Scanner</h1>
+    <span class="sub" id="meta">Connecting…</span>
+    <div class="sources" id="sources"></div>
+  </header>
+  <div id="banners"></div>
+  <div class="macro" id="macro"></div>
+
+  <div class="controls">
+    <div class="seg" id="view">
+      <button data-v="impact" class="on">By impact</button>
+      <button data-v="asset">By asset</button>
+    </div>
+    <input type="search" id="q" placeholder="Filter asset (e.g. SOL)">
+    <label class="ctl">Min 24h volume
+      <select id="minvol">
+        <option value="0">Any</option>
+        <option value="1000000" selected>$1M</option>
+        <option value="5000000">$5M</option>
+        <option value="25000000">$25M</option>
+        <option value="100000000">$100M</option>
+      </select>
+    </label>
+    <label class="ctl">Severity
+      <select id="minsev">
+        <option value="1">All</option>
+        <option value="2">Medium +</option>
+        <option value="3">High only</option>
+      </select>
+    </label>
+    <label class="ctl">Direction
+      <select id="dir">
+        <option value="">All</option>
+        <option value="up">Upward pressure</option>
+        <option value="down">Downward pressure</option>
+        <option value="both">Two-way / volatility</option>
+      </select>
+    </label>
+  </div>
+  <div class="fams" id="fams"></div>
+  <div id="main"></div>
+  <footer>
+    Flags mark unusual conditions, not trade signals. No threshold here has been backtested yet.
+    Data: Hyperliquid (perps, plus Binance/Bybit predicted funding), Coinbase and Binance.US (spot), ForexFactory (macro).
+    Refreshes every 15s; the server polls every 30s.
+  </footer>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const ui = { view: "impact", q: "", minvol: 1e6, minsev: 1, dir: "", fams: new Set(), open: new Set(), sort: "score", desc: true };
+try { Object.assign(ui, JSON.parse(localStorage.getItem("scanner-ui") || "{}"), { fams: new Set(JSON.parse(localStorage.getItem("scanner-fams") || "[]")), open: new Set() }); } catch (e) {}
+const save = () => { try { localStorage.setItem("scanner-ui", JSON.stringify({ view: ui.view, minvol: ui.minvol, minsev: ui.minsev, dir: ui.dir, sort: ui.sort, desc: ui.desc })); localStorage.setItem("scanner-fams", JSON.stringify([...ui.fams])); } catch (e) {} };
+let data = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const usd = (v) => v == null ? "–" : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(0)}K` : `$${v.toFixed(0)}`;
+const px = (v) => v == null ? "–" : v >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(3) : v.toPrecision(4);
+const arrow = { up: "▲", down: "▼", both: "◆" };
+const sevHtml = (s) => `<span class="sev s${s}" title="severity ${s} of 3"><i></i><i></i><i></i></span>`;
+const SRCNAME = { hyperliquid: "Hyperliquid", funding_venues: "Funding (Bin/Bybit)", oi_cap: "OI cap", candles: "Candles", coinbase: "Coinbase", binance_us: "Binance.US", macro: "Macro calendar" };
+
+function fmtWhen(t) {
+  const d = new Date(t * 1000), dt = t - Date.now() / 1000;
+  const day = d.toLocaleDateString(undefined, { weekday: "short" });
+  const tm = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const abs = Math.abs(dt), h = Math.floor(abs / 3600), m = Math.floor((abs % 3600) / 60);
+  const rel = h ? `${h}h ${m}m` : `${m}m`;
+  return `${day} ${tm} · ${dt >= 0 ? "in " + rel : rel + " ago"}`;
+}
+
+function passes(f) {
+  if (f.sev < ui.minsev) return false;
+  if (ui.dir && f.dir !== ui.dir) return false;
+  if (f.group !== "macro") {
+    if (ui.minvol && (f.vol ?? 0) < ui.minvol) return false;
+    if (ui.q && !f.sym.toUpperCase().includes(ui.q)) return false;
+  }
+  return true;
+}
+
+function renderHeader() {
+  const c = data.counts || {};
+  const ago = Math.round(Date.now() / 1000 - data.updated);
+  $("#meta").textContent = `${c.assets ?? 0} assets (${c.perps ?? 0} perps, ${c.spot ?? 0} spot) · ${c.flags ?? 0} flags · updated ${ago}s ago`;
+  $("#sources").innerHTML = Object.entries(data.sources || {}).map(([k, s]) =>
+    `<span class="src ${s.ok && s.age < 600 ? "" : "bad"}" title="${esc(s.err || "ok, " + s.age + "s ago")}">${esc(SRCNAME[k] || k)}</span>`).join("");
+  const b = [];
+  if (data.warmup_minutes < 50)
+    b.push(`Open-interest changes and funding flips need about 50 minutes of history. Collected so far: ${data.warmup_minutes} min. Those groups fill in once warm; leave the scanner running.`);
+  const bad = Object.entries(data.sources || {}).filter(([, s]) => !s.ok);
+  if (bad.length) b.push(`Source errors: ${bad.map(([k, s]) => esc(SRCNAME[k] || k) + " (" + esc(s.err) + ")").join("; ")}`);
+  $("#banners").innerHTML = b.map((t) => `<div class="banner">${t}</div>`).join("");
+  $("#macro").innerHTML = (data.macro || []).filter((e) => e.sev >= ui.minsev).map((e) =>
+    `<div class="mev s${e.sev} ${e.t < Date.now() / 1000 ? "past" : ""}">
+      <div class="t">${esc(e.country)} · ${esc(e.title)}</div>
+      <div class="w">${fmtWhen(e.t)}${e.forecast ? " · f " + esc(e.forecast) : ""}${e.previous ? " · p " + esc(e.previous) : ""}</div>
+    </div>`).join("");
+}
+
+function renderFams() {
+  const fams = [...new Set(data.groups.map((g) => g.family))];
+  $("#fams").innerHTML = `<button class="fam ${ui.fams.size ? "" : "on"}" data-f="">All types</button>` +
+    fams.map((f) => `<button class="fam ${ui.fams.has(f) ? "on" : ""}" data-f="${esc(f)}">${esc(f)}</button>`).join("");
+}
+
+function renderImpact() {
+  const all = data.groups.filter((g) => g.id !== "macro" && (!ui.fams.size || ui.fams.has(g.family)))
+    .map((g) => ({ ...g, fl: g.flags.filter(passes) }));
+  const groups = all.filter((g) => g.fl.length);
+  const quiet = all.filter((g) => !g.fl.length);
+  const html = groups.map((g) => {
+    const fl = g.fl;
+    const lim = ui.open.has(g.id) ? fl.length : 10;
+    const rows = fl.slice(0, lim).map((f) => `
+      <div class="row">
+        ${sevHtml(f.sev)}
+        <span class="dir ${f.dir}" title="${f.dir === "both" ? "two-way / volatility" : f.dir + "ward pressure"}">${arrow[f.dir]}</span>
+        <span class="sym" data-sym="${esc(f.sym)}">${esc(f.sym)}</span>
+        <span class="txt">${esc(f.text)}<span class="venue">${esc(f.venue)}</span></span>
+      </div>`).join("");
+    return `<section class="card">
+      <h2>${esc(g.name)} <span class="count">${fl.length}</span><span class="famtag">${esc(g.family)}</span></h2>
+      <div class="what">${esc(g.what)}</div>
+      ${rows || `<div class="empty">Nothing flagged${ui.q || ui.minsev > 1 || ui.dir ? " with these filters" : ""}.</div>`}
+      ${fl.length > 10 ? `<button class="more" data-g="${g.id}">${ui.open.has(g.id) ? "Show fewer" : `Show all ${fl.length}`}</button>` : ""}
+    </section>`;
+  }).join("");
+  const quietHtml = quiet.length ? `<div class="quiet">Nothing flagged right now${ui.q || ui.minsev > 1 || ui.dir || ui.minvol ? " (with these filters)" : ""}: ${quiet.map((g) => `<span class="chip" title="${esc(g.what)}">${esc(g.name)}</span>`).join(" ")}</div>` : "";
+  $("#main").innerHTML = (html ? `<div class="grid">${html}</div>` : "") + quietHtml;
+}
+
+function renderAssets() {
+  const gname = Object.fromEntries(data.groups.map((g) => [g.id, g.name]));
+  const gfam = Object.fromEntries(data.groups.map((g) => [g.id, g.family]));
+  const byAsset = {};
+  for (const g of data.groups) for (const f of g.flags) {
+    if (f.group === "macro" || !passes(f)) continue;
+    if (ui.fams.size && !ui.fams.has(gfam[f.group])) continue;
+    (byAsset[f.sym] ||= []).push(f);
+  }
+  let rows = Object.entries(byAsset).map(([sym, fl]) => {
+    const a = data.assets[sym] || {};
+    return { sym, fl, price: a.price, chg: a.chg24, vol: a.vol, score: fl.reduce((s, f) => s + f.sev, 0), n: new Set(fl.map((f) => f.group)).size };
+  });
+  const k = ui.sort, dir = ui.desc ? -1 : 1;
+  rows.sort((a, b) => ((a[k] ?? -1e18) > (b[k] ?? -1e18) ? 1 : (a[k] ?? -1e18) < (b[k] ?? -1e18) ? -1 : 0) * dir || b.score - a.score);
+  const th = (key, label, cls = "") => `<th class="${cls}" data-sort="${key}">${label}${ui.sort === key ? (ui.desc ? " ↓" : " ↑") : ""}</th>`;
+  const body = rows.map((r) => {
+    const open = ui.open.has("a:" + r.sym);
+    const groups = [...new Set(r.fl.map((f) => f.group))];
+    return `<tr>
+      <td><span class="sym" data-sym="${esc(r.sym)}">${esc(r.sym)}</span></td>
+      <td class="num hide-sm">${px(r.price)}</td>
+      <td class="num ${r.chg > 0 ? "up" : r.chg < 0 ? "down" : ""}">${r.chg == null ? "–" : (r.chg > 0 ? "+" : "") + r.chg.toFixed(1) + "%"}</td>
+      <td class="num hide-sm">${usd(r.vol)}</td>
+      <td class="num">${r.score}</td>
+      <td><div class="chips">${groups.map((g) => `<span class="chip">${esc(gname[g])}</span>`).join("")}</div>
+        ${open ? `<div class="detail">${r.fl.map((f) => `<div>${sevHtml(f.sev)} <span class="dir ${f.dir}">${arrow[f.dir]}</span> ${esc(f.text)} <span class="venue">${esc(f.venue)}</span></div>`).join("")}</div>`
+               : `<button class="more" data-a="${esc(r.sym)}">Details</button>`}
+      </td></tr>`;
+  }).join("");
+  $("#main").innerHTML = rows.length ? `<div class="tablewrap"><table>
+    <thead><tr>${th("sym", "Asset")}${th("price", "Price", "num hide-sm")}${th("chg", "24h", "num")}${th("vol", "Volume", "num hide-sm")}${th("score", "Score", "num")}${th("n", "Impacts")}</tr></thead>
+    <tbody>${body}</tbody></table></div>` : `<div class="empty">No assets flagged with these filters.</div>`;
+}
+
+function render() {
+  if (!data || data.status !== "ok") { $("#meta").textContent = "Starting up: first scan in a few seconds…"; return; }
+  renderHeader(); renderFams();
+  document.querySelectorAll("#view button").forEach((b) => b.classList.toggle("on", b.dataset.v === ui.view));
+  ui.view === "impact" ? renderImpact() : renderAssets();
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/scan", { cache: "no-store" });
+    data = await r.json();
+  } catch (e) {
+    $("#meta").textContent = "Scanner not reachable. Is scanner.py still running?";
+    return;
+  }
+  render();
+}
+
+// Controls
+$("#minvol").value = String(ui.minvol); $("#minsev").value = String(ui.minsev); $("#dir").value = ui.dir;
+$("#view").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) { ui.view = v; save(); render(); } });
+$("#q").addEventListener("input", (e) => { ui.q = e.target.value.trim().toUpperCase(); render(); });
+$("#minvol").addEventListener("change", (e) => { ui.minvol = +e.target.value; save(); render(); });
+$("#minsev").addEventListener("change", (e) => { ui.minsev = +e.target.value; save(); render(); });
+$("#dir").addEventListener("change", (e) => { ui.dir = e.target.value; save(); render(); });
+$("#fams").addEventListener("click", (e) => {
+  const f = e.target.dataset.f; if (f === undefined) return;
+  if (!f) ui.fams.clear(); else ui.fams.has(f) ? ui.fams.delete(f) : ui.fams.add(f);
+  save(); render();
+});
+$("#main").addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.dataset.sym) { ui.q = t.dataset.sym.toUpperCase(); $("#q").value = t.dataset.sym; render(); }
+  else if (t.dataset.g) { ui.open.has(t.dataset.g) ? ui.open.delete(t.dataset.g) : ui.open.add(t.dataset.g); render(); }
+  else if (t.dataset.a) { ui.open.add("a:" + t.dataset.a); render(); }
+  else if (t.dataset.sort) { if (ui.sort === t.dataset.sort) ui.desc = !ui.desc; else { ui.sort = t.dataset.sort; ui.desc = t.dataset.sort !== "sym"; } save(); render(); }
+});
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
